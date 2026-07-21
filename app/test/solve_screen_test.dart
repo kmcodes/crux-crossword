@@ -95,4 +95,17 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets('assist toggle flips assist mode', (tester) async {
+    await tester.pumpWidget(_wrap(solve));
+    expect(solve.assistMode, isFalse);
+
+    // The assist action shows a lock icon; tap it.
+    await tester.tap(find.byIcon(Icons.lock_open_outlined));
+    await tester.pumpAndSettle();
+
+    expect(solve.assistMode, isTrue);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }
