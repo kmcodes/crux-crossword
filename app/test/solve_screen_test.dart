@@ -108,4 +108,33 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets('the correct-word flash fades back to zero after it fires',
+      (tester) async {
+    await tester.pumpWidget(_wrap(solve));
+
+    final puzzle = solve.puzzle!;
+    solve.setAssistMode(true);
+
+    // Fill the across clue at the first fillable cell correctly, which locks
+    // the word and triggers the flash.
+    final clue = solve.geometry!.clueAt(solve.selectedCell, across: true)!;
+    for (final cell in clue.cells(puzzle.size)) {
+      solve.selectCell(cell);
+      solve.typeLetter(puzzle.solution[cell]);
+    }
+
+    // One frame to let build() schedule the flash, then run the animation to
+    // completion.
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    // After the pulse settles, no cell should still be tinted — flashValue
+    // must be back at 0. (Bug: forward() alone holds at 1.0 forever, leaving
+    // the last-locked word stuck with a green fill.)
+    final grid = tester.widget<CrosswordGrid>(find.byType(CrosswordGrid));
+    expect(grid.flashValue, 0.0);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }
