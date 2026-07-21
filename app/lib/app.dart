@@ -3,14 +3,16 @@ import 'package:flutter/material.dart';
 import 'router.dart';
 
 class CruxApp extends StatefulWidget {
-  const CruxApp({super.key});
+  const CruxApp({super.key, required this.appVersion});
+
+  final String appVersion;
 
   @override
   State<CruxApp> createState() => _CruxAppState();
 }
 
 class _CruxAppState extends State<CruxApp> {
-  late final _router = buildRouter();
+  late final _router = buildRouter(widget.appVersion);
 
   @override
   Widget build(BuildContext context) {

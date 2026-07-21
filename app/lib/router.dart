@@ -5,12 +5,12 @@ import 'providers/solve_provider.dart';
 import 'screens/home/home_screen.dart';
 import 'screens/solve/solve_screen.dart';
 
-GoRouter buildRouter() => GoRouter(
+GoRouter buildRouter(String appVersion) => GoRouter(
       initialLocation: '/',
       routes: [
         GoRoute(
           path: '/',
-          builder: (context, state) => const HomeScreen(),
+          builder: (context, state) => HomeScreen(appVersion: appVersion),
           routes: [
             GoRoute(
               path: 'solve/:id',
