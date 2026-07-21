@@ -34,18 +34,18 @@ class CrosswordGrid extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final side = constraints.biggest.shortestSide;
-        return GestureDetector(
-          onTapUp: (details) {
-            final cellSize = side / puzzle.size;
-            final col = (details.localPosition.dx / cellSize).floor();
-            final row = (details.localPosition.dy / cellSize).floor();
-            if (row < 0 || col < 0 || row >= puzzle.size || col >= puzzle.size) {
-              return;
-            }
-            onCellTapped(row * puzzle.size + col);
-          },
-          child: InteractiveViewer(
-            maxScale: 4,
+        return InteractiveViewer(
+          maxScale: 4,
+          child: GestureDetector(
+            onTapUp: (details) {
+              final cellSize = side / puzzle.size;
+              final col = (details.localPosition.dx / cellSize).floor();
+              final row = (details.localPosition.dy / cellSize).floor();
+              if (row < 0 || col < 0 || row >= puzzle.size || col >= puzzle.size) {
+                return;
+              }
+              onCellTapped(row * puzzle.size + col);
+            },
             child: RepaintBoundary(
               child: CustomPaint(
                 size: Size.square(side),

@@ -61,4 +61,38 @@ void main() {
 
     await tester.pumpWidget(const SizedBox.shrink());
   });
+
+  testWidgets('tapping a grid cell selects it', (tester) async {
+    await tester.pumpWidget(_wrap(solve));
+
+    final puzzle = solve.puzzle!;
+    final initial = solve.selectedCell;
+
+    // Find a non-black cell distinct from the initial selection so the
+    // assertion actually exercises the tap → cell mapping.
+    int? target;
+    for (var i = puzzle.grid.length - 1; i >= 0; i--) {
+      if (!puzzle.isBlack(i) && i != initial) {
+        target = i;
+        break;
+      }
+    }
+    expect(target, isNotNull, reason: 'puzzle needs a second fillable cell');
+
+    final row = target! ~/ puzzle.size;
+    final col = target % puzzle.size;
+
+    final gridRect = tester.getRect(find.byType(CrosswordGrid));
+    final side = gridRect.shortestSide;
+    final cellSize = side / puzzle.size;
+    final tapOffset = gridRect.topLeft +
+        Offset((col + 0.5) * cellSize, (row + 0.5) * cellSize);
+
+    await tester.tapAt(tapOffset);
+    await tester.pumpAndSettle();
+
+    expect(solve.selectedCell, target);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 }
