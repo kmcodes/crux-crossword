@@ -23,6 +23,13 @@ class _SolveScreenState extends State<SolveScreen>
   late final AnimationController _flashController;
   Set<int> _flashing = {};
 
+  /// The justLocked set we most recently started a flash for. Gates the
+  /// build-time trigger so a single lock event flashes exactly once, even
+  /// after [_flashing] is cleared when the pulse fades. Without this, clearing
+  /// [_flashing] on fade-out would make build() re-detect the still-present
+  /// justLocked and re-trigger the flash forever.
+  Set<int> _lastFlashed = {};
+
   /// Captured in didChangeDependencies, not read in dispose(). By the time
   /// dispose() runs the element is deactivated and an ancestor lookup throws
   /// "Looking up a deactivated widget's ancestor is unsafe" — which would fire
@@ -41,8 +48,20 @@ class _SolveScreenState extends State<SolveScreen>
     _flashController = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 350),
-    )..addListener(() {
+    )
+      ..addListener(() {
         if (mounted) setState(() {});
+      })
+      ..addStatusListener((status) {
+        if (!mounted) return;
+        // Make the pulse rise then fall (0->1->0). forward() alone ends at 1
+        // and holds, which left the last-locked word stuck with a green fill.
+        if (status == AnimationStatus.completed) {
+          _flashController.reverse();
+        } else if (status == AnimationStatus.dismissed) {
+          // Fully faded: drop the cells so nothing stays in flashingCells.
+          setState(() => _flashing = {});
+        }
       });
   }
 
@@ -63,10 +82,12 @@ class _SolveScreenState extends State<SolveScreen>
 
   void _maybeFlash(Set<int> justLocked) {
     if (justLocked.isEmpty) return;
+    _lastFlashed = justLocked;
     _flashing = justLocked;
-    _flashController
-      ..reset()
-      ..forward();
+    // forward(from: 0) sets the value to 0 and animates up without emitting a
+    // separate `dismissed` status (which reset() would), so the status
+    // listener's dismissed-branch only fires once, at the end of the fade-out.
+    _flashController.forward(from: 0);
   }
 
   @override
@@ -80,7 +101,7 @@ class _SolveScreenState extends State<SolveScreen>
     }
 
     final justLocked = solve.justLocked;
-    if (justLocked.isNotEmpty && !setEquals(justLocked, _flashing)) {
+    if (justLocked.isNotEmpty && !setEquals(justLocked, _lastFlashed)) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _maybeFlash(justLocked);
       });
