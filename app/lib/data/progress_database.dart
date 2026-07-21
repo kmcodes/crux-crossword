@@ -36,6 +36,10 @@ class ProgressDatabase {
         completed_at    TEXT,
         assist          INTEGER NOT NULL DEFAULT 0
       );
+      CREATE TABLE IF NOT EXISTS meta (
+        key   TEXT PRIMARY KEY,
+        value TEXT NOT NULL
+      );
     ''');
     _addColumnIfMissing('progress', 'locked', 'INTEGER NOT NULL DEFAULT 0');
     _addColumnIfMissing('puzzle_state', 'assist', 'INTEGER NOT NULL DEFAULT 0');
@@ -173,6 +177,22 @@ class ProgressDatabase {
               completed: r['completed_at'] != null,
             ))
         .toList();
+  }
+
+  int installedPackVersion() {
+    final rows = _db.select(
+      "SELECT value FROM meta WHERE key = 'pack_version'",
+    );
+    if (rows.isEmpty) return 0;
+    return int.tryParse(rows.first['value'] as String) ?? 0;
+  }
+
+  void setInstalledPackVersion(int version) {
+    _db.execute(
+      "INSERT INTO meta (key, value) VALUES ('pack_version', ?) "
+      "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+      ['$version'],
+    );
   }
 
   void _touch(int puzzleId) {

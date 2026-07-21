@@ -142,4 +142,49 @@ void main() {
 
     dir.deleteSync(recursive: true);
   });
+
+  test('installed pack version defaults to 0 and round-trips', () {
+    expect(progress.installedPackVersion(), 0);
+    progress.setInstalledPackVersion(2);
+    expect(progress.installedPackVersion(), 2);
+    progress.setInstalledPackVersion(5);
+    expect(progress.installedPackVersion(), 5);
+  });
+
+  test('migrates a legacy DB missing the meta table', () {
+    final dir = Directory.systemTemp.createTempSync('crux_meta_migrate');
+    final path = p.join(dir.path, 'legacy.sqlite');
+    final legacy = sqlite3.open(path);
+    // Old schema: progress + puzzle_state only, no meta table.
+    legacy.execute('''
+      CREATE TABLE progress (
+        puzzle_id  INTEGER NOT NULL,
+        cell_index INTEGER NOT NULL,
+        letter     TEXT    NOT NULL,
+        pencil     INTEGER NOT NULL DEFAULT 0,
+        locked     INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (puzzle_id, cell_index)
+      );
+      CREATE TABLE puzzle_state (
+        puzzle_id       INTEGER PRIMARY KEY,
+        elapsed_seconds INTEGER NOT NULL DEFAULT 0,
+        last_played     TEXT    NOT NULL,
+        completed_at    TEXT,
+        assist          INTEGER NOT NULL DEFAULT 0
+      );
+    ''');
+    legacy.execute(
+      "INSERT INTO progress (puzzle_id, cell_index, letter) VALUES (1, 0, 'T')",
+    );
+    legacy.close();
+
+    final migrated = ProgressDatabase.openAt(path);
+    expect(migrated.entriesFor(1), {0: 'T'});        // old data survives
+    expect(migrated.installedPackVersion(), 0);       // new table, default
+    migrated.setInstalledPackVersion(3);
+    expect(migrated.installedPackVersion(), 3);
+    migrated.dispose();
+
+    dir.deleteSync(recursive: true);
+  });
 }
