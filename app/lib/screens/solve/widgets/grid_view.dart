@@ -13,6 +13,9 @@ class CrosswordGrid extends StatelessWidget {
     required this.selectedCell,
     required this.across,
     required this.onCellTapped,
+    this.lockedCells = const {},
+    this.flashingCells = const {},
+    this.flashValue = 0.0,
   });
 
   final Puzzle puzzle;
@@ -22,6 +25,9 @@ class CrosswordGrid extends StatelessWidget {
   final int selectedCell;
   final bool across;
   final ValueChanged<int> onCellTapped;
+  final Set<int> lockedCells;
+  final Set<int> flashingCells;
+  final double flashValue;
 
   @override
   Widget build(BuildContext context) {
@@ -57,6 +63,9 @@ class CrosswordGrid extends StatelessWidget {
                   selectedCell: selectedCell,
                   highlighted: highlighted,
                   theme: Theme.of(context),
+                  lockedCells: lockedCells,
+                  flashingCells: flashingCells,
+                  flashValue: flashValue,
                 ),
               ),
             ),
@@ -76,6 +85,9 @@ class _GridPainter extends CustomPainter {
     required this.selectedCell,
     required this.highlighted,
     required this.theme,
+    required this.lockedCells,
+    required this.flashingCells,
+    required this.flashValue,
   });
 
   final Puzzle puzzle;
@@ -85,6 +97,9 @@ class _GridPainter extends CustomPainter {
   final int selectedCell;
   final Set<int> highlighted;
   final ThemeData theme;
+  final Set<int> lockedCells;
+  final Set<int> flashingCells;
+  final double flashValue;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -121,6 +136,16 @@ class _GridPainter extends CustomPainter {
 
       if (puzzle.isBlack(index)) continue;
 
+      if (flashingCells.contains(index) && flashValue > 0) {
+        // Single green pulse: rise and ease out via flashValue (0->1->0 is
+        // driven by the controller in the solve screen). Painted over the base
+        // fill so the letter and grid lines still show through faintly.
+        final flash = Paint()
+          ..style = PaintingStyle.fill
+          ..color = Colors.green.withValues(alpha: 0.55 * flashValue);
+        canvas.drawRect(rect, flash);
+      }
+
       final number = numbers[index];
       if (number != null) {
         _paintText(
@@ -135,14 +160,18 @@ class _GridPainter extends CustomPainter {
       final letter = entries[index];
       if (letter != null && letter.isNotEmpty) {
         final isPencil = pencilCells.contains(index);
+        final isLocked = lockedCells.contains(index);
+        final color = isLocked
+            ? theme.colorScheme.tertiary
+            : isPencil
+                ? theme.colorScheme.onSurfaceVariant
+                : theme.colorScheme.onSurface;
         _paintText(
           canvas,
           letter,
           Offset(rect.left, rect.top + cellSize * 0.22),
           cellSize * 0.58,
-          isPencil
-              ? theme.colorScheme.onSurfaceVariant
-              : theme.colorScheme.onSurface,
+          color,
           width: cellSize,
           center: true,
         );
@@ -186,6 +215,9 @@ class _GridPainter extends CustomPainter {
   bool shouldRepaint(_GridPainter old) =>
       old.selectedCell != selectedCell ||
       old.highlighted != highlighted ||
+      old.flashValue != flashValue ||
+      old.flashingCells != flashingCells ||
+      old.lockedCells != lockedCells ||
       !identical(old.entries, entries) ||
       old.entries.length != entries.length;
 }
