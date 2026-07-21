@@ -218,7 +218,13 @@ class _GridPainter extends CustomPainter {
       ),
       textDirection: TextDirection.ltr,
       textAlign: center ? TextAlign.center : TextAlign.left,
-    )..layout(minWidth: 0, maxWidth: width ?? double.infinity);
+    )..layout(
+        // For centered text, force the layout box to the full cell width so
+        // TextAlign.center has room to center the glyph. With minWidth 0 the
+        // box shrinks to the glyph and the letter hugs the left edge.
+        minWidth: center ? (width ?? 0) : 0,
+        maxWidth: width ?? double.infinity,
+      );
     painter.paint(canvas, offset);
   }
 
