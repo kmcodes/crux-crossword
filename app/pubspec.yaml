@@ -1,7 +1,7 @@
 name: crux
 description: Crux — a hard crossword.
 publish_to: 'none'
-version: 0.1.0+1
+version: 0.2.0+2
 
 environment:
   sdk: ^3.11.4
@@ -10,6 +10,7 @@ dependencies:
   flutter:
     sdk: flutter
   go_router: ^17.3.0
+  package_info_plus: ^10.2.1
   path: ^1.9.1
   path_provider: ^2.1.6
   provider: ^6.1.5+1
@@ -25,3 +26,4 @@ flutter:
   uses-material-design: true
   assets:
     - assets/puzzles.sqlite
+    - assets/pack_version.txt

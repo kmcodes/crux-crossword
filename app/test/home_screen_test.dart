@@ -25,7 +25,7 @@ void main() {
   Widget wrap() => MaterialApp(
         home: ChangeNotifierProvider.value(
           value: library,
-          child: const HomeScreen(),
+          child: const HomeScreen(appVersion: '0.0.0'),
         ),
       );
 
@@ -106,5 +106,24 @@ void main() {
     // — is what makes the started puzzle appear with its completion %.
     expect(find.text('Nothing in progress'), findsNothing);
     expect(find.textContaining('50%'), findsOneWidget);
+  });
+
+  testWidgets('drawer shows the app version', (tester) async {
+    library.load();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: ChangeNotifierProvider.value(
+          value: library,
+          child: const HomeScreen(appVersion: '9.9.9'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Open the drawer via the hamburger button.
+    await tester.tap(find.byTooltip('Open navigation menu'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('9.9.9'), findsOneWidget);
   });
 }

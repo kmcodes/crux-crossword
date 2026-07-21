@@ -6,7 +6,9 @@ import '../../providers/library_provider.dart';
 import 'widgets/puzzle_card.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, required this.appVersion});
+
+  final String appVersion;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -35,6 +37,23 @@ class _HomeScreenState extends State<HomeScreen> {
             tabs: [
               Tab(text: 'In Progress'),
               Tab(text: 'Library'),
+            ],
+          ),
+        ),
+        drawer: Drawer(
+          child: ListView(
+            padding: EdgeInsets.zero,
+            children: [
+              const DrawerHeader(
+                child: Align(
+                  alignment: Alignment.bottomLeft,
+                  child: Text('Crux', style: TextStyle(fontSize: 28)),
+                ),
+              ),
+              ListTile(
+                leading: const Icon(Icons.info_outline),
+                title: Text('Version ${widget.appVersion}'),
+              ),
             ],
           ),
         ),
