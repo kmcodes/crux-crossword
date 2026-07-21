@@ -1,0 +1,64 @@
+import 'package:crux/data/pack_database.dart';
+import 'package:crux/data/progress_database.dart';
+import 'package:crux/providers/solve_provider.dart';
+import 'package:crux/screens/solve/solve_screen.dart';
+import 'package:crux/screens/solve/widgets/grid_view.dart';
+import 'package:crux/screens/solve/widgets/keyboard.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
+
+Widget _wrap(SolveProvider solve) => MaterialApp(
+      home: ChangeNotifierProvider.value(value: solve, child: const SolveScreen()),
+    );
+
+void main() {
+  late PackDatabase pack;
+  late ProgressDatabase progress;
+  late SolveProvider solve;
+
+  setUp(() {
+    pack = PackDatabase.open('assets/puzzles.sqlite');
+    progress = ProgressDatabase.inMemory();
+    solve = SolveProvider(pack: pack, progress: progress)
+      ..open(pack.allPuzzles().first.id);
+  });
+
+  // SolveScreen.dispose() writes the final elapsed time, and that runs when the
+  // widget tree is finalized *after* the test body. Pump an empty widget first
+  // so dispose() completes while the databases are still open.
+  tearDown(() async {
+    pack.dispose();
+    progress.dispose();
+  });
+
+  testWidgets('renders the grid, a clue, and the keyboard', (tester) async {
+    await tester.pumpWidget(_wrap(solve));
+    expect(find.byType(CrosswordGrid), findsOneWidget);
+    expect(find.byType(CrosswordKeyboard), findsOneWidget);
+    // ClueBar renders number, direction, and text as one string
+    // (e.g. "1A  Venezuela is in it"), so match on a substring.
+    expect(find.textContaining(solve.currentClue!.text), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('tapping a keyboard letter enters it', (tester) async {
+    await tester.pumpWidget(_wrap(solve));
+    final cell = solve.selectedCell;
+
+    await tester.tap(find.widgetWithText(InkWell, 'A').first);
+    await tester.pumpAndSettle();
+
+    expect(solve.entries[cell], 'A');
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
+  testWidgets('shows completion percentage in the app bar', (tester) async {
+    await tester.pumpWidget(_wrap(solve));
+    expect(find.textContaining('%'), findsWidgets);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+}
