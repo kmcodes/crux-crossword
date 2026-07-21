@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -15,9 +16,12 @@ class SolveScreen extends StatefulWidget {
   State<SolveScreen> createState() => _SolveScreenState();
 }
 
-class _SolveScreenState extends State<SolveScreen> {
+class _SolveScreenState extends State<SolveScreen>
+    with SingleTickerProviderStateMixin {
   Timer? _timer;
   int _elapsed = 0;
+  late final AnimationController _flashController;
+  Set<int> _flashing = {};
 
   /// Captured in didChangeDependencies, not read in dispose(). By the time
   /// dispose() runs the element is deactivated and an ancestor lookup throws
@@ -34,6 +38,12 @@ class _SolveScreenState extends State<SolveScreen> {
         _solve?.saveElapsed(_elapsed);
       }
     });
+    _flashController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 350),
+    )..addListener(() {
+        if (mounted) setState(() {});
+      });
   }
 
   @override
@@ -47,7 +57,16 @@ class _SolveScreenState extends State<SolveScreen> {
     _timer?.cancel();
     // Persist the final time when leaving the puzzle.
     _solve?.saveElapsed(_elapsed);
+    _flashController.dispose();
     super.dispose();
+  }
+
+  void _maybeFlash(Set<int> justLocked) {
+    if (justLocked.isEmpty) return;
+    _flashing = justLocked;
+    _flashController
+      ..reset()
+      ..forward();
   }
 
   @override
@@ -60,6 +79,13 @@ class _SolveScreenState extends State<SolveScreen> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
+    final justLocked = solve.justLocked;
+    if (justLocked.isNotEmpty && !setEquals(justLocked, _flashing)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _maybeFlash(justLocked);
+      });
+    }
+
     final percent = (solve.completion * 100).round();
 
     return Scaffold(
@@ -70,6 +96,11 @@ class _SolveScreenState extends State<SolveScreen> {
             tooltip: solve.pencilMode ? 'Pencil on' : 'Pencil off',
             icon: Icon(solve.pencilMode ? Icons.edit : Icons.edit_outlined),
             onPressed: () => solve.setPencilMode(!solve.pencilMode),
+          ),
+          IconButton(
+            tooltip: solve.assistMode ? 'Assist on' : 'Assist off',
+            icon: Icon(solve.assistMode ? Icons.lock : Icons.lock_open_outlined),
+            onPressed: () => solve.setAssistMode(!solve.assistMode),
           ),
         ],
       ),
@@ -85,6 +116,9 @@ class _SolveScreenState extends State<SolveScreen> {
                 selectedCell: solve.selectedCell,
                 across: solve.across,
                 onCellTapped: solve.selectCell,
+                lockedCells: solve.lockedCells,
+                flashingCells: _flashing,
+                flashValue: _flashController.value,
               ),
             ),
           ),
