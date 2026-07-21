@@ -26,15 +26,31 @@ class ProgressDatabase {
         cell_index INTEGER NOT NULL,
         letter     TEXT    NOT NULL,
         pencil     INTEGER NOT NULL DEFAULT 0,
+        locked     INTEGER NOT NULL DEFAULT 0,
         PRIMARY KEY (puzzle_id, cell_index)
       );
       CREATE TABLE IF NOT EXISTS puzzle_state (
         puzzle_id       INTEGER PRIMARY KEY,
         elapsed_seconds INTEGER NOT NULL DEFAULT 0,
         last_played     TEXT    NOT NULL,
-        completed_at    TEXT
+        completed_at    TEXT,
+        assist          INTEGER NOT NULL DEFAULT 0
       );
     ''');
+    _addColumnIfMissing('progress', 'locked', 'INTEGER NOT NULL DEFAULT 0');
+    _addColumnIfMissing('puzzle_state', 'assist', 'INTEGER NOT NULL DEFAULT 0');
+  }
+
+  /// SQLite has no ADD COLUMN IF NOT EXISTS. Legacy databases created before
+  /// this feature lack these columns; add them without disturbing existing
+  /// rows (both default 0). The CREATE TABLE statements above cover brand-new
+  /// databases; this covers upgrades of existing installs.
+  void _addColumnIfMissing(String table, String column, String definition) {
+    final columns = _db.select('PRAGMA table_info($table)');
+    final present = columns.any((r) => r['name'] == column);
+    if (!present) {
+      _db.execute('ALTER TABLE $table ADD COLUMN $column $definition');
+    }
   }
 
   final Database _db;
@@ -46,13 +62,14 @@ class ProgressDatabase {
       ProgressDatabase._(sqlite3.openInMemory());
 
   void setLetter(int puzzleId, int cellIndex, String letter,
-      {bool pencil = false}) {
+      {bool pencil = false, bool locked = false}) {
     _db.execute(
-      'INSERT INTO progress (puzzle_id, cell_index, letter, pencil) '
-      'VALUES (?, ?, ?, ?) '
+      'INSERT INTO progress (puzzle_id, cell_index, letter, pencil, locked) '
+      'VALUES (?, ?, ?, ?, ?) '
       'ON CONFLICT(puzzle_id, cell_index) DO UPDATE SET '
-      'letter = excluded.letter, pencil = excluded.pencil',
-      [puzzleId, cellIndex, letter, pencil ? 1 : 0],
+      'letter = excluded.letter, pencil = excluded.pencil, '
+      'locked = excluded.locked',
+      [puzzleId, cellIndex, letter, pencil ? 1 : 0, locked ? 1 : 0],
     );
     _touch(puzzleId);
   }
@@ -81,6 +98,43 @@ class ProgressDatabase {
       [puzzleId],
     );
     return {for (final r in rows) r['cell_index'] as int};
+  }
+
+  void lockCells(int puzzleId, Set<int> cells) {
+    if (cells.isEmpty) return;
+    for (final cell in cells) {
+      _db.execute(
+        'UPDATE progress SET locked = 1 '
+        'WHERE puzzle_id = ? AND cell_index = ?',
+        [puzzleId, cell],
+      );
+    }
+    _touch(puzzleId);
+  }
+
+  Set<int> lockedCellsFor(int puzzleId) {
+    final rows = _db.select(
+      'SELECT cell_index FROM progress WHERE puzzle_id = ? AND locked = 1',
+      [puzzleId],
+    );
+    return {for (final r in rows) r['cell_index'] as int};
+  }
+
+  void setAssist(int puzzleId, bool on) {
+    _touch(puzzleId); // ensures the puzzle_state row exists
+    _db.execute(
+      'UPDATE puzzle_state SET assist = ? WHERE puzzle_id = ?',
+      [on ? 1 : 0, puzzleId],
+    );
+  }
+
+  bool assistFor(int puzzleId) {
+    final rows = _db.select(
+      'SELECT assist FROM puzzle_state WHERE puzzle_id = ?',
+      [puzzleId],
+    );
+    if (rows.isEmpty) return false;
+    return (rows.first['assist'] as int) == 1;
   }
 
   void saveElapsed(int puzzleId, int seconds) {
