@@ -31,6 +31,38 @@ that splits run-together answers using an offline dictionary (e.g.
   then the app shows it in the clue bar. Requires a pack rebuild.
 - Keep it offline (no network) to preserve the app's design constraint.
 
+### Dictionary / segmenter options (researched 2026-07-21)
+
+All three below are pure-Python, **fully offline** (bundled data, no network),
+and permissively licensed — so any fits the offline constraint.
+
+| Library | License | Model | Notes for our use |
+|---|---|---|---|
+| **wordsegment** (RECOMMENDED) | Apache-2.0 | unigram **+ bigram** (Google Trillion-Word Corpus; 333k unigrams, 250k bigrams, bundled `unigrams.txt`/`bigrams.txt`) | Bigram context makes phrase splits like `STOP AND THINK` more accurate — the right bias for crossword fills. **Caveat: hard 24-char limit** (corpus excludes words >24 chars). Our answers are ≤~15, so fine. API: `from wordsegment import load, segment; load(); segment('stopandthink')`. `load()` is once-per-process (reads data from disk). |
+| **wordninja** | MIT | unigram only (English Wikipedia freq, gzip bundled) | Simpler, MIT, no length limit, ~7ms even on huge strings, supports custom `LanguageModel('my_lang.txt.gz')`. Unigram-only → slightly worse on ambiguous phrase boundaries than wordsegment's bigrams. API: `wordninja.split('stopandthink')`. |
+| symspellpy `word_segmentation` | MIT | needs a supplied frequency dict | More setup (must provide/ship a dictionary file); edit-distance oriented. Overkill here. |
+
+**Recommendation:** start with **wordsegment** (bigram accuracy on phrases,
+Apache-2.0, tiny API). Fall back to / cross-check with **wordninja** on
+disagreements. Consider seeding a custom frequency model from OUR own corpus
+answers so crossword-common fill (proper nouns, `OREO`, `ERA`, partials) scores
+sensibly.
+
+**Segmentation is a HINT, not truth** — it will mis-split proper nouns,
+apostrophe-dropped phrases (`SAYITAINTSO`), and obscure fill. Design the
+pipeline step so the split is:
+- stored per-clue (e.g. `enumeration` = `"4,2"` or the spaced form), and
+- overridable / correctable (a manual allow-list or a confidence threshold
+  below which we show only the total length `(11)` instead of a wrong split).
+
+**Rough shape of the work:**
+1. Pipeline: add `wordsegment` dep; after answers are chosen, segment each and
+   store `enumeration` (comma lengths) + maybe `spaced_answer`. Gate on a
+   confidence/score so low-confidence splits fall back to total length.
+2. Pack schema: `puzzle_clues.enumeration TEXT` (nullable).
+3. Rebuild pack (bump `pack_version.txt` so installs re-copy).
+4. App: clue bar shows the enumeration when present, else nothing (or `(N)`).
+
 **Cheaper fallback (no segmentation needed):** show only the total answer
 length, e.g. `(11)`, computed from `clue.length` — an app-only change, fully
 offline, but weaker than a real enumeration.
