@@ -26,3 +26,4 @@ flutter:
   uses-material-design: true
   assets:
     - assets/puzzles.sqlite
+    - assets/pack_version.txt
