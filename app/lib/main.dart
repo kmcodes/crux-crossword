@@ -2,11 +2,13 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 
 import 'app.dart';
+import 'data/pack_bootstrap.dart';
 import 'data/pack_database.dart';
 import 'data/progress_database.dart';
 import 'providers/library_provider.dart';
@@ -18,17 +20,28 @@ Future<void> main() async {
   final documents = await getApplicationDocumentsDirectory();
   final packPath = p.join(documents.path, 'puzzles.sqlite');
 
-  // sqlite3 cannot read from the asset bundle directly, so the bundled pack is
-  // copied out once. Progress lives in its own file and is never overwritten.
+  final progress =
+      ProgressDatabase.openAt(p.join(documents.path, 'progress.sqlite'));
+
+  // Copy the bundled pack out (sqlite3 cannot read the asset bundle directly)
+  // on first install or whenever a newer pack ships. Progress lives in its own
+  // file and is never overwritten by this.
+  final bundledVersion = await _bundledPackVersion();
   final packFile = File(packPath);
-  if (!packFile.existsSync()) {
+  if (shouldCopyPack(
+    bundledVersion: bundledVersion,
+    installedVersion: progress.installedPackVersion(),
+    packExists: packFile.existsSync(),
+  )) {
     final bytes = await rootBundle.load('assets/puzzles.sqlite');
     await packFile.writeAsBytes(bytes.buffer.asUint8List(), flush: true);
+    progress.setInstalledPackVersion(bundledVersion);
   }
 
   final pack = PackDatabase.open(packPath);
-  final progress =
-      ProgressDatabase.openAt(p.join(documents.path, 'progress.sqlite'));
+
+  final info = await PackageInfo.fromPlatform();
+  final appVersion = info.version;
 
   runApp(
     MultiProvider(
@@ -40,7 +53,18 @@ Future<void> main() async {
           create: (_) => SolveProvider(pack: pack, progress: progress),
         ),
       ],
-      child: const CruxApp(),
+      child: CruxApp(appVersion: appVersion),
     ),
   );
+}
+
+/// Reads the bundled pack version integer. On any read/parse failure, falls
+/// back to 1 so a malformed asset behaves like the original copy-once logic.
+Future<int> _bundledPackVersion() async {
+  try {
+    final text = await rootBundle.loadString('assets/pack_version.txt');
+    return int.parse(text.trim());
+  } catch (_) {
+    return 1;
+  }
 }
