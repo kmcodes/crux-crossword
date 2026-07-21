@@ -68,7 +68,9 @@ class _InProgressTab extends StatelessWidget {
           puzzle: listing.puzzle,
           completion: listing.completion,
           elapsedSeconds: listing.elapsedSeconds,
-          onTap: () => context.push('/solve/${listing.puzzle.id}'),
+          onTap: () => context
+              .push('/solve/${listing.puzzle.id}')
+              .then((_) => library.load()),
         );
       },
     );
@@ -92,7 +94,9 @@ class _LibraryTab extends StatelessWidget {
         final puzzle = puzzles[index];
         return PuzzleCard(
           puzzle: puzzle,
-          onTap: () => context.push('/solve/${puzzle.id}'),
+          onTap: () => context
+              .push('/solve/${puzzle.id}')
+              .then((_) => library.load()),
         );
       },
     );

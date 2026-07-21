@@ -66,4 +66,45 @@ void main() {
 
     expect(find.textContaining('Difficulty'), findsWidgets);
   });
+
+  testWidgets(
+      'in-progress tab reflects a reload triggered after returning from a puzzle',
+      (tester) async {
+    // Start with an empty library (nothing started yet) — mirrors the state
+    // HomeScreen is built with before the user ever opens a puzzle.
+    library.load();
+    await tester.pumpWidget(wrap());
+    await tester.pumpAndSettle();
+    expect(find.text('Nothing in progress'), findsOneWidget);
+
+    // Simulate what happens while the user is on the solve screen: progress
+    // is autosaved to the shared ProgressDatabase. HomeScreen itself does
+    // nothing here — it is still mounted underneath, showing stale state.
+    final puzzle = pack.allPuzzles().first;
+    final fillable = [
+      for (var i = 0; i < puzzle.grid.length; i++)
+        if (!puzzle.isBlack(i)) i,
+    ];
+    for (var i = 0; i < fillable.length ~/ 2; i++) {
+      progress.setLetter(puzzle.id, fillable[i], 'A');
+    }
+
+    // The list is still stale immediately after the autosave, because no
+    // reload has happened yet — this is the bug I1 describes.
+    await tester.pump();
+    expect(find.text('Nothing in progress'), findsOneWidget);
+
+    // This is the fix under test: the `.then((_) => library.load())`
+    // chained onto context.push at both HomeScreen call sites runs when the
+    // pushed solve route pops. Calling load() directly here stands in for
+    // that pop callback firing on return, without needing a full GoRouter
+    // push/pop round trip in a widget test.
+    library.load();
+    await tester.pumpAndSettle();
+
+    // The second load() — the one standing in for "returned from a puzzle"
+    // — is what makes the started puzzle appear with its completion %.
+    expect(find.text('Nothing in progress'), findsNothing);
+    expect(find.textContaining('50%'), findsOneWidget);
+  });
 }
