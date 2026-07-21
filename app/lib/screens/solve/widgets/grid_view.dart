@@ -62,7 +62,6 @@ class CrosswordGrid extends StatelessWidget {
                   pencilCells: pencilCells,
                   selectedCell: selectedCell,
                   highlighted: highlighted,
-                  theme: Theme.of(context),
                   lockedCells: lockedCells,
                   flashingCells: flashingCells,
                   flashValue: flashValue,
@@ -84,7 +83,6 @@ class _GridPainter extends CustomPainter {
     required this.pencilCells,
     required this.selectedCell,
     required this.highlighted,
-    required this.theme,
     required this.lockedCells,
     required this.flashingCells,
     required this.flashValue,
@@ -96,16 +94,29 @@ class _GridPainter extends CustomPainter {
   final Set<int> pencilCells;
   final int selectedCell;
   final Set<int> highlighted;
-  final ThemeData theme;
   final Set<int> lockedCells;
   final Set<int> flashingCells;
   final double flashValue;
+
+  // Fixed grid palette. A crossword is black-and-white by convention, so the
+  // grid renders identically regardless of the phone's light/dark theme —
+  // theme-relative colours would invert it (black squares turning light,
+  // letters vanishing) when the phone is in dark mode.
+  static const _blackSquare = Color(0xFF1A1A1A);
+  static const _fillableCell = Color(0xFFFFFFFF);
+  static const _selectedCell = Color(0xFFFFDA6B); // warm yellow current cell
+  static const _highlightedCell = Color(0xFFA7D8FF); // pale blue current word
+  static const _gridLine = Color(0xFF9E9E9E);
+  static const _numberColor = Color(0xFF555555);
+  static const _inkLetter = Color(0xFF111111);
+  static const _pencilLetter = Color(0xFF777777);
+  static const _lockedLetter = Color(0xFF2E7D32); // green, matches the flash
 
   @override
   void paint(Canvas canvas, Size size) {
     final cellSize = size.width / puzzle.size;
     final line = Paint()
-      ..color = theme.colorScheme.outline
+      ..color = _gridLine
       ..strokeWidth = 1
       ..style = PaintingStyle.stroke;
 
@@ -123,13 +134,13 @@ class _GridPainter extends CustomPainter {
 
       final fill = Paint()..style = PaintingStyle.fill;
       if (puzzle.isBlack(index)) {
-        fill.color = theme.colorScheme.onSurface;
+        fill.color = _blackSquare;
       } else if (index == selectedCell) {
-        fill.color = theme.colorScheme.primaryContainer;
+        fill.color = _selectedCell;
       } else if (highlighted.contains(index)) {
-        fill.color = theme.colorScheme.secondaryContainer;
+        fill.color = _highlightedCell;
       } else {
-        fill.color = theme.colorScheme.surface;
+        fill.color = _fillableCell;
       }
       canvas.drawRect(rect, fill);
       canvas.drawRect(rect, line);
@@ -153,7 +164,7 @@ class _GridPainter extends CustomPainter {
           '$number',
           Offset(rect.left + cellSize * 0.06, rect.top + cellSize * 0.04),
           cellSize * 0.24,
-          theme.colorScheme.onSurfaceVariant,
+          _numberColor,
         );
       }
 
@@ -162,10 +173,10 @@ class _GridPainter extends CustomPainter {
         final isPencil = pencilCells.contains(index);
         final isLocked = lockedCells.contains(index);
         final color = isLocked
-            ? theme.colorScheme.tertiary
+            ? _lockedLetter
             : isPencil
-                ? theme.colorScheme.onSurfaceVariant
-                : theme.colorScheme.onSurface;
+                ? _pencilLetter
+                : _inkLetter;
         _paintText(
           canvas,
           letter,
